@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+      - 'feature/**'
+      - 'fix/**'
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  autotests:
+    name: Autotests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: hbs_hotel
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hbs_hotel"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    steps:
+      - name: Checkout autotests
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Checkout Hotel Service
+        uses: actions/checkout@v7
+        with:
+          repository: Dikov-Hotel-Booking-System/hbs-hotel-service
+          ref: master
+          path: services/hotel
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Run Hotel autotests
+        env:
+          SERVER_ADDRESS: 127.0.0.1
+          SERVER_PORT: '18083'
+          EUREKA_CLIENT_ENABLED: 'false'
+          SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:5432/hbs_hotel
+          SPRING_DATASOURCE_USERNAME: postgres
+          SPRING_DATASOURCE_PASSWORD: postgres
+          SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_PUBLIC_KEY_LOCATION: file:${{ github.workspace }}/config/hotel/jwt-public.pem
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          bash ./gradlew --no-daemon --console=plain :hotel-service:prepareHotelTestKeys
+          bash services/hotel/gradlew -p services/hotel --no-daemon --console=plain bootJar
+
+          hotel_log="$RUNNER_TEMP/hotel.log"
+          java -jar services/hotel/build/libs/app.jar > "$hotel_log" 2>&1 &
+          hotel_pid=$!
+          trap 'kill "$hotel_pid" 2>/dev/null || true' EXIT
+
+          if ! curl --fail --silent --retry 45 --retry-all-errors --retry-delay 2 --max-time 3 http://127.0.0.1:18083/v3/api-docs > /dev/null; then
+            cat "$hotel_log"
+            exit 1
+          fi
+
+          docker exec "$POSTGRES_CONTAINER" psql -U postgres -d hbs_hotel -v ON_ERROR_STOP=1 -c \
+            "insert into hotels (name, address) values ('name 1', 'address 1'), ('name 2', 'address 2');"
+          if ! bash ./gradlew --no-daemon --console=plain test; then
+            cat "$hotel_log"
+            exit 1
+          fi
+
+      - name: Save test reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: autotest-reports
+          path: |
+            */build/reports/tests/test/
+            */build/test-results/test/
+          if-no-files-found: ignore
+          retention-days: 7
