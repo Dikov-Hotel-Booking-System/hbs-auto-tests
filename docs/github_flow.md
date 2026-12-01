@@ -41,7 +41,7 @@
 | Проверка | Что проверяется |
 |----------|-----------------|
 | `Branch policy` | PR открыт из `feature/*` или `fix/*` этого репозитория. |
-| `Autotests` | Автотесты Hotel на отдельном экземпляре PostgreSQL и Hotel Service. |
+| `Autotests` | Автотесты Hotel, Gateway и Eureka на стенде с отдельным PostgreSQL. |
 
 [Workflow CI](../.github/workflows/ci.yml) ·
 [Проверка PR](../.github/workflows/branch-policy.yml) ·

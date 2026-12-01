@@ -22,6 +22,8 @@ subprojects {
 
 		tasks.withType<Test>().configureEach {
 			useJUnitPlatform()
+			outputs.upToDateWhen { false }
+			outputs.doNotCacheIf("Проверки обращаются к работающему стенду") { true }
 		}
 	}
 }

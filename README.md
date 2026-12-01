@@ -6,7 +6,7 @@
 
 ## 📌 Описание
 
-Автотесты сгруппированы по сервисам. Модуль `hotel-service` проверяет HTTP API Hotel Service. Модуль `booking-service` предназначен для проверок Booking Service.
+Автотесты сгруппированы по сервисам. Модули `hotel-service`, `api-gateway` и `eureka-server` проверяют API Hotel, маршрутизацию и регистрацию сервиса. Модуль `booking-service` предназначен для проверок Booking Service.
 
 ---
 
@@ -34,19 +34,29 @@
    .\gradlew.bat :hotel-service:prepareHotelTestKeys
    ```
 
-3. В PowerShell из корня соседнего проекта `hbs-hotel-service` запустить Hotel с публичным тестовым ключом.
+3. Из корня `hbs-eureka-server` запустить Eureka в отдельном окне PowerShell.
 
    ```powershell
-   $env:SERVER_PORT = "18083"
-   $env:EUREKA_CLIENT_ENABLED = "false"
-   $env:SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_PUBLIC_KEY_LOCATION = "file:../hbs-auto-tests/config/hotel/jwt-public.pem"
-   .\gradlew.bat bootRun
+   .\gradlew.bat bootRun --args="--server.address=127.0.0.1 --server.port=18761 --eureka.server.response-cache-update-interval-ms=1000"
    ```
 
-4. В отдельном окне PowerShell из корня `hbs-auto-tests` запустить автотесты.
+4. Из корня `hbs-hotel-service` запустить Hotel с публичным тестовым ключом в отдельном окне PowerShell.
 
    ```powershell
-   .\gradlew.bat :hotel-service:test
+   $env:SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_PUBLIC_KEY_LOCATION = "file:../hbs-auto-tests/config/hotel/jwt-public.pem"
+   .\gradlew.bat bootRun --args="--server.address=127.0.0.1 --server.port=18083 --eureka.client.enabled=true --eureka.client.service-url.defaultZone=http://127.0.0.1:18761/eureka/ --eureka.instance.hostname=127.0.0.1"
+   ```
+
+5. Из корня `hbs-api-gateway` запустить Gateway в отдельном окне PowerShell.
+
+   ```powershell
+   .\gradlew.bat bootRun --args="--server.address=127.0.0.1 --server.port=18080 --eureka.client.service-url.defaultZone=http://127.0.0.1:18761/eureka/ --eureka.client.registry-fetch-interval-seconds=1"
+   ```
+
+6. Из корня `hbs-auto-tests` запустить автотесты в отдельном окне PowerShell.
+
+   ```powershell
+   .\gradlew.bat test
    ```
 
 ---

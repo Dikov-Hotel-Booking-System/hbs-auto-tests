@@ -4,6 +4,7 @@ java = "21"
 
 [libraries]
 spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+spring-boot-core = { module = "org.springframework.boot:spring-boot" }
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
 spring-web = { module = "org.springframework:spring-web" }
 spring-security-oauth2-jose = { module = "org.springframework.security:spring-security-oauth2-jose" }

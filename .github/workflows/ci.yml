@@ -52,6 +52,22 @@ jobs:
           path: services/hotel
           persist-credentials: false
 
+      - name: Checkout API Gateway
+        uses: actions/checkout@v7
+        with:
+          repository: Dikov-Hotel-Booking-System/hbs-api-gateway
+          ref: master
+          path: services/gateway
+          persist-credentials: false
+
+      - name: Checkout Eureka Server
+        uses: actions/checkout@v7
+        with:
+          repository: Dikov-Hotel-Booking-System/hbs-eureka-server
+          ref: master
+          path: services/eureka
+          persist-credentials: false
+
       - name: Set up Java 21
         uses: actions/setup-java@v6
         with:
@@ -61,11 +77,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Run Hotel autotests
+      - name: Run service autotests
+        shell: bash
         env:
           SERVER_ADDRESS: 127.0.0.1
-          SERVER_PORT: '18083'
-          EUREKA_CLIENT_ENABLED: 'false'
           SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:5432/hbs_hotel
           SPRING_DATASOURCE_USERNAME: postgres
           SPRING_DATASOURCE_PASSWORD: postgres
@@ -73,24 +88,55 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           bash ./gradlew --no-daemon --console=plain :hotel-service:prepareHotelTestKeys
-          bash services/hotel/gradlew -p services/hotel --no-daemon --console=plain bootJar
+          for service in eureka hotel gateway; do
+            bash "services/$service/gradlew" -p "services/$service" --no-daemon --console=plain bootJar
+          done
 
-          hotel_log="$RUNNER_TEMP/hotel.log"
-          java -jar services/hotel/build/libs/app.jar > "$hotel_log" 2>&1 &
-          hotel_pid=$!
-          trap 'kill "$hotel_pid" 2>/dev/null || true' EXIT
+          pids=()
+          cleanup() {
+            if [[ $? -ne 0 ]]; then
+              for service in eureka hotel gateway; do
+                log="$RUNNER_TEMP/$service.log"
+                if [[ -f "$log" ]]; then
+                  cat "$log"
+                fi
+              done
+            fi
+            if ((${#pids[@]})); then
+              kill "${pids[@]}" 2>/dev/null || true
+            fi
+          }
+          trap cleanup EXIT
 
-          if ! curl --fail --silent --retry 45 --retry-all-errors --retry-delay 2 --max-time 3 http://127.0.0.1:18083/v3/api-docs > /dev/null; then
-            cat "$hotel_log"
-            exit 1
-          fi
+          start_service() {
+            local service="$1"
+            shift
+            java -jar "services/$service/build/libs/app.jar" "$@" > "$RUNNER_TEMP/$service.log" 2>&1 &
+            pids+=("$!")
+          }
+
+          wait_for_http() {
+            curl --silent --retry 45 --retry-all-errors --retry-delay 2 --max-time 3 --output /dev/null "$@"
+          }
+
+          eureka_url="http://127.0.0.1:18761/eureka/"
+          start_service eureka --server.port=18761 \
+            --eureka.server.wait-time-in-ms-when-sync-empty=0 \
+            --eureka.server.response-cache-update-interval-ms=1000
+          wait_for_http --fail "${eureka_url}apps"
+          start_service hotel --server.port=18083 \
+            "--eureka.client.service-url.defaultZone=$eureka_url" \
+            --eureka.instance.hostname=127.0.0.1
+          wait_for_http --fail http://127.0.0.1:18083/v3/api-docs
 
           docker exec "$POSTGRES_CONTAINER" psql -U postgres -d hbs_hotel -v ON_ERROR_STOP=1 -c \
             "insert into hotels (name, address) values ('name 1', 'address 1'), ('name 2', 'address 2');"
-          if ! bash ./gradlew --no-daemon --console=plain test; then
-            cat "$hotel_log"
-            exit 1
-          fi
+
+          start_service gateway --server.port=18080 \
+            "--eureka.client.service-url.defaultZone=$eureka_url" \
+            --eureka.client.registry-fetch-interval-seconds=1
+          wait_for_http http://127.0.0.1:18080/
+          bash ./gradlew --no-daemon --console=plain test
 
       - name: Save test reports
         if: ${{ always() }}

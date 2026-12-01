@@ -7,13 +7,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.oauth2.jwt.JwtClaimsSet;
-import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
-import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,18 +24,18 @@ class GetHotelsTest {
     private static final int DEFAULT_PAGE_SIZE = 20;
 
     private final RestClient hotelClient;
-    private final JwtEncoder jwtEncoder;
+    private final HotelTestJwt hotelJwt;
 
     @Autowired
-    GetHotelsTest(RestClient hotelClient, JwtEncoder jwtEncoder) {
+    GetHotelsTest(RestClient hotelClient, HotelTestJwt hotelJwt) {
         this.hotelClient = hotelClient;
-        this.jwtEncoder = jwtEncoder;
+        this.hotelJwt = hotelJwt;
     }
 
     @Test
     void returnsHotelsWithDefaultPagination() {
         // Arrange
-        var token = tokenFor(USER);
+        var token = hotelJwt.forRole(USER);
 
         // Act
         var response = hotelClient.get()
@@ -69,7 +65,7 @@ class GetHotelsTest {
     @Test
     void usesRequestedPageAndSize() {
         // Arrange
-        var token = tokenFor(USER);
+        var token = hotelJwt.forRole(USER);
         var page = 1;
         var size = 1;
         var firstPage = hotelClient.get()
@@ -112,7 +108,7 @@ class GetHotelsTest {
     @Test
     void rejectsTokensWithoutUserRole() {
         // Arrange
-        var token = tokenFor("ADMIN");
+        var token = hotelJwt.forRole("ADMIN");
         var request = hotelClient.get()
                 .uri(GET_HOTELS)
                 .headers(headers -> headers.setBearerAuth(token));
@@ -128,7 +124,7 @@ class GetHotelsTest {
     @ValueSource(ints = {0, 101})
     void rejectsInvalidPageSize(int size) {
         // Arrange
-        var token = tokenFor(USER);
+        var token = hotelJwt.forRole(USER);
         var request = hotelClient.get()
                 .uri(GET_HOTELS + "?size={size}", size)
                 .headers(headers -> headers.setBearerAuth(token));
@@ -140,17 +136,4 @@ class GetHotelsTest {
         assertThat(error).isInstanceOf(HttpClientErrorException.BadRequest.class);
     }
 
-    private String tokenFor(String role) {
-        var now = Instant.now();
-        var claims = JwtClaimsSet.builder()
-                .issuer("hbs-booking-service")
-                .subject("10001")
-                .audience(List.of("hbs-api"))
-                .issuedAt(now)
-                .expiresAt(now.plusSeconds(300))
-                .claim("role", role)
-                .build();
-
-        return jwtEncoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();
-    }
 }
