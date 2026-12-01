@@ -3,11 +3,15 @@ import java.util.Base64
 
 plugins {
 	java
+	`java-test-fixtures`
 }
 
 dependencies {
+	testFixturesImplementation(platform(libs.spring.boot.dependencies))
+	testFixturesImplementation(libs.spring.boot.core)
+	testFixturesImplementation(libs.spring.web)
+	testFixturesImplementation(libs.spring.security.oauth2.jose)
 	testImplementation(libs.spring.web)
-	testImplementation(libs.spring.security.oauth2.jose)
 }
 
 val keyDirectory = rootProject.layout.projectDirectory.dir("config/hotel")
@@ -31,6 +35,4 @@ tasks.register("prepareHotelTestKeys") {
 
 tasks.test {
 	systemProperty("hbs.hotel.test-key-directory", keyDirectory.asFile.absolutePath)
-	outputs.upToDateWhen { false }
-	outputs.doNotCacheIf("Проверки обращаются к работающему стенду") { true }
 }

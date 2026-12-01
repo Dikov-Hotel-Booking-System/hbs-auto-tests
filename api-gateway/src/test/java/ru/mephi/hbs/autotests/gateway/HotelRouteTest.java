@@ -1,0 +1,63 @@
+package ru.mephi.hbs.autotests.gateway;
+
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.RestClient;
+import ru.mephi.hbs.autotests.hotel.HotelTestConfiguration;
+import ru.mephi.hbs.autotests.hotel.HotelTestJwt;
+
+import java.time.Duration;
+import java.util.Map;
+import java.util.Objects;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.NONE;
+
+@SpringBootTest(classes = HotelTestConfiguration.class, webEnvironment = NONE)
+class HotelRouteTest {
+
+    private static final String HOTELS_REQUEST = "/api/hotels?page=0&size=1";
+
+    private final RestClient hotelClient;
+    private final RestClient gatewayClient;
+    private final HotelTestJwt hotelJwt;
+
+    @Autowired
+    HotelRouteTest(RestClient hotelClient, HotelTestJwt hotelJwt,
+                  @Value("${HBS_GATEWAY_URL:http://127.0.0.1:18080}") String gatewayUrl) {
+        this.hotelClient = hotelClient;
+        this.gatewayClient = hotelClient.mutate().baseUrl(gatewayUrl).build();
+        this.hotelJwt = hotelJwt;
+    }
+
+    @Test
+    void routesAuthenticatedHotelRequestThroughGateway() {
+        // Arrange
+        var token = hotelJwt.forRole("USER");
+        var directBody = hotelClient.get()
+                .uri(HOTELS_REQUEST)
+                .headers(headers -> headers.setBearerAuth(token))
+                .retrieve()
+                .body(String.class);
+        var expected = JsonPath.<Map<String, Object>>read(directBody, "$");
+
+        // Act
+        var response = await().atMost(Duration.ofSeconds(60)).pollInterval(Duration.ofSeconds(1))
+                .ignoreException(HttpServerErrorException.ServiceUnavailable.class)
+                .until(() -> gatewayClient.get()
+                        .uri(HOTELS_REQUEST)
+                        .headers(headers -> headers.setBearerAuth(token))
+                        .retrieve()
+                        .toEntity(String.class), Objects::nonNull);
+
+        // Assert
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(JsonPath.<Map<String, Object>>read(response.getBody(), "$")).isEqualTo(expected);
+    }
+}
