@@ -19,7 +19,8 @@ val publicKey = keyDirectory.file("jwt-public.pem").asFile
 val privateKey = keyDirectory.file("jwt-private.pem").asFile
 
 tasks.register("prepareHotelTestKeys") {
-	outputs.files(publicKey, privateKey)
+	description = ""
+    outputs.files(publicKey, privateKey)
 
 	doLast {
 		val generator = KeyPairGenerator.getInstance("RSA")

@@ -1,4 +1,4 @@
-package ru.mephi.hbs.autotests.hotel;
+package ru.mephi.hbs.autotests.hotel.endpoint;
 
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
@@ -9,6 +9,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
+import ru.mephi.hbs.autotests.hotel.config.HotelTestConfiguration;
+import ru.mephi.hbs.autotests.hotel.security.HotelTestJwt;
 
 import java.util.List;
 

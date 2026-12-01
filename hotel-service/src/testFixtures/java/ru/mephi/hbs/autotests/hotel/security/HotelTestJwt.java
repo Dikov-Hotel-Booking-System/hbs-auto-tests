@@ -1,5 +1,6 @@
-package ru.mephi.hbs.autotests.hotel;
+package ru.mephi.hbs.autotests.hotel.security;
 
+import org.jspecify.annotations.NonNull;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
@@ -11,11 +12,11 @@ public final class HotelTestJwt {
 
     private final JwtEncoder encoder;
 
-    HotelTestJwt(JwtEncoder encoder) {
+    public HotelTestJwt(JwtEncoder encoder) {
         this.encoder = encoder;
     }
 
-    public String forRole(String role) {
+    public @NonNull String forRole(String role) {
         var now = Instant.now();
         var claims = JwtClaimsSet.builder()
                 .issuer("hbs-booking-service")

@@ -1,6 +1,7 @@
-package ru.mephi.hbs.autotests.gateway;
+package ru.mephi.hbs.autotests.gateway.endpoint;
 
 import com.jayway.jsonpath.JsonPath;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -8,12 +9,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
-import ru.mephi.hbs.autotests.hotel.HotelTestConfiguration;
-import ru.mephi.hbs.autotests.hotel.HotelTestJwt;
+import ru.mephi.hbs.autotests.hotel.config.HotelTestConfiguration;
+import ru.mephi.hbs.autotests.hotel.security.HotelTestJwt;
 
 import java.time.Duration;
 import java.util.Map;
-import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -29,8 +29,11 @@ class HotelRouteTest {
     private final HotelTestJwt hotelJwt;
 
     @Autowired
-    HotelRouteTest(RestClient hotelClient, HotelTestJwt hotelJwt,
-                  @Value("${HBS_GATEWAY_URL:http://127.0.0.1:18080}") String gatewayUrl) {
+    HotelRouteTest(
+            @NonNull RestClient hotelClient,
+            HotelTestJwt hotelJwt,
+            @Value("${HBS_GATEWAY_URL:http://127.0.0.1:18080}") String gatewayUrl
+    ) {
         this.hotelClient = hotelClient;
         this.gatewayClient = hotelClient.mutate().baseUrl(gatewayUrl).build();
         this.hotelJwt = hotelJwt;
@@ -54,10 +57,11 @@ class HotelRouteTest {
                         .uri(HOTELS_REQUEST)
                         .headers(headers -> headers.setBearerAuth(token))
                         .retrieve()
-                        .toEntity(String.class), Objects::nonNull);
+                        .toEntity(String.class), obj -> true);
 
         // Assert
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(JsonPath.<Map<String, Object>>read(response.getBody(), "$")).isEqualTo(expected);
     }
+
 }
