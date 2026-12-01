@@ -1,4 +1,4 @@
-package ru.mephi.hbs.autotests.hotel;
+package ru.mephi.hbs.autotests.hotel.config;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringBootConfiguration;
@@ -7,6 +7,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.security.converter.RsaKeyConverters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.web.client.RestClient;
+import ru.mephi.hbs.autotests.hotel.security.HotelTestJwt;
 
 import java.io.IOException;
 import java.net.http.HttpClient;
