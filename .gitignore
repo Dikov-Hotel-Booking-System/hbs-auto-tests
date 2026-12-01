@@ -1,6 +1,7 @@
 /.gradle/
 **/build/
 /config/
+/.agents/skills/
 .idea/
 *.iml
 out/
