@@ -42,6 +42,29 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Select service revisions
+        id: service-revisions
+        shell: bash
+        env:
+          TEST_BRANCH: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || '' }}
+        run: |
+          select_ref() {
+            local repository="$1"
+            local revision=master
+            if [[ "$TEST_BRANCH" == feature/* || "$TEST_BRANCH" == fix/* ]]; then
+              local match
+              match=$(git ls-remote --refs "https://github.com/${GITHUB_REPOSITORY_OWNER}/$repository.git" "refs/heads/$TEST_BRANCH")
+              if [[ -n "$match" ]]; then
+                revision=${match%%$'\t'*}
+              fi
+            fi
+            echo "$revision"
+          }
+
+          booking_ref=$(select_ref hbs-booking-service)
+          gateway_ref=$(select_ref hbs-api-gateway)
+          printf 'booking=%s\ngateway=%s\n' "$booking_ref" "$gateway_ref" >> "$GITHUB_OUTPUT"
+
       - name: Checkout Hotel Service
         uses: actions/checkout@v7
         with:
@@ -54,8 +77,16 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: Dikov-Hotel-Booking-System/hbs-api-gateway
-          ref: master
+          ref: ${{ steps.service-revisions.outputs.gateway }}
           path: services/gateway
+          persist-credentials: false
+
+      - name: Checkout Booking Service
+        uses: actions/checkout@v7
+        with:
+          repository: Dikov-Hotel-Booking-System/hbs-booking-service
+          ref: ${{ steps.service-revisions.outputs.booking }}
+          path: services/booking
           persist-credentials: false
 
       - name: Checkout Eureka Server
@@ -86,14 +117,14 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           bash ./gradlew --no-daemon --console=plain :hotel-service:prepareHotelTestKeys
-          for service in eureka hotel gateway; do
+          for service in eureka hotel gateway booking; do
             bash "services/$service/gradlew" -p "services/$service" --no-daemon --console=plain bootJar
           done
 
           pids=()
           cleanup() {
             if [[ $? -ne 0 ]]; then
-              for service in eureka hotel gateway; do
+              for service in eureka hotel gateway booking; do
                 log="$RUNNER_TEMP/$service.log"
                 if [[ -f "$log" ]]; then
                   cat "$log"
@@ -129,6 +160,15 @@ jobs:
 
           docker exec "$POSTGRES_CONTAINER" psql -U postgres -d hbs_hotel -v ON_ERROR_STOP=1 -c \
             "insert into hotels (name, address) values ('name 1', 'address 1'), ('name 2', 'address 2');"
+          docker exec "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c \
+            'create database hbs_booking;'
+          start_service booking --server.port=18084 \
+            --spring.datasource.url=jdbc:postgresql://127.0.0.1:5432/hbs_booking \
+            "--eureka.client.service-url.defaultZone=$eureka_url" \
+            --eureka.instance.hostname=127.0.0.1
+          wait_for_http --fail http://127.0.0.1:18084/v3/api-docs
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d hbs_booking -v ON_ERROR_STOP=1 \
+            < booking-service/fixtures/booking_history.sql
 
           start_service gateway --server.port=18080 \
             "--eureka.client.service-url.defaultZone=$eureka_url" \

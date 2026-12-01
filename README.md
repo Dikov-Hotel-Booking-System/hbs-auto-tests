@@ -6,7 +6,7 @@
 
 ## 📌 Описание
 
-Автотесты сгруппированы по сервисам. Модули `hotel-service`, `api-gateway` и `eureka-server` проверяют API Hotel, маршрутизацию и регистрацию сервиса. Модуль `booking-service` предназначен для проверок Booking Service.
+Автотесты сгруппированы по сервисам. Модули проверяют API Hotel и Booking, маршрутизацию и регистрацию сервиса.
 
 ---
 
@@ -27,7 +27,7 @@
 
 ## 🚀 Локальный запуск
 
-1. Установить JDK 21 и настроить PostgreSQL по инструкции [Hotel Service](https://github.com/Dikov-Hotel-Booking-System/hbs-hotel-service#-локальный-запуск).
+1. Установить JDK 21 и настроить отдельные тестовые базы PostgreSQL по инструкциям [Hotel Service](https://github.com/Dikov-Hotel-Booking-System/hbs-hotel-service#-локальный-запуск) и [Booking Service](https://github.com/Dikov-Hotel-Booking-System/hbs-booking-service#-локальный-запуск).
 2. В PowerShell из корня `hbs-auto-tests` подготовить тестовые ключи JWT в `config/hotel/`.
 
    ```powershell
@@ -47,13 +47,26 @@
    .\gradlew.bat bootRun --args="--server.address=127.0.0.1 --server.port=18083 --eureka.client.enabled=true --eureka.client.service-url.defaultZone=http://127.0.0.1:18761/eureka/ --eureka.instance.hostname=127.0.0.1"
    ```
 
-5. Из корня `hbs-api-gateway` запустить Gateway в отдельном окне PowerShell.
+5. Из корня `hbs-booking-service` запустить Booking с тем же публичным тестовым ключом в отдельном окне PowerShell.
+
+   ```powershell
+   $env:SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_PUBLIC_KEY_LOCATION = "file:../hbs-auto-tests/config/hotel/jwt-public.pem"
+   .\gradlew.bat bootRun --args="--server.address=127.0.0.1 --server.port=18084 --eureka.client.enabled=true --eureka.client.service-url.defaultZone=http://127.0.0.1:18761/eureka/ --eureka.instance.hostname=127.0.0.1"
+   ```
+
+6. После миграций загрузить тестовые данные Booking. Из корня `hbs-auto-tests` в PowerShell подставить имя тестового контейнера и параметры тестовой базы.
+
+   ```powershell
+   Get-Content -Raw .\booking-service\fixtures\booking_history.sql | docker exec -i <имя_контейнера_PostgreSQL> psql -U <имя_пользователя> -d <имя_тестовой_БД_Booking> -v ON_ERROR_STOP=1
+   ```
+
+7. Из корня `hbs-api-gateway` запустить Gateway в отдельном окне PowerShell.
 
    ```powershell
    .\gradlew.bat bootRun --args="--server.address=127.0.0.1 --server.port=18080 --eureka.client.service-url.defaultZone=http://127.0.0.1:18761/eureka/ --eureka.client.registry-fetch-interval-seconds=1"
    ```
 
-6. Из корня `hbs-auto-tests` запустить автотесты в отдельном окне PowerShell.
+8. Из корня `hbs-auto-tests` запустить автотесты в отдельном окне PowerShell.
 
    ```powershell
    .\gradlew.bat test

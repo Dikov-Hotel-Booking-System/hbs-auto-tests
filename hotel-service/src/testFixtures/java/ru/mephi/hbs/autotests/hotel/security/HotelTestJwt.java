@@ -17,10 +17,14 @@ public final class HotelTestJwt {
     }
 
     public @NonNull String forRole(String role) {
+        return forUser("10001", role);
+    }
+
+    public @NonNull String forUser(String subject, String role) {
         var now = Instant.now();
         var claims = JwtClaimsSet.builder()
                 .issuer("hbs-booking-service")
-                .subject("10001")
+                .subject(subject)
                 .audience(List.of("hbs-api"))
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(300))
