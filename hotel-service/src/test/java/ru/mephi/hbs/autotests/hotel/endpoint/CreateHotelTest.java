@@ -36,7 +36,7 @@ class CreateHotelTest {
     private static final String ADDRESS = "address";
     private static final int VALIDATION_ERROR_CODE = 9001;
     private static final int PAGE_SIZE = 100;
-    private static final Map<String, String> REQUEST = Map.of("name", NAME, "address", ADDRESS);
+    private static final String REQUEST = JsonPath.parse(Map.of("name", NAME, "address", ADDRESS)).jsonString();
 
     private final RestClient hotelClient;
     private final RestClient gatewayClient;
@@ -104,16 +104,17 @@ class CreateHotelTest {
     void returnsFieldErrorWhenAddressIsBlank() {
         // Arrange
         var token = hotelJwt.forRole(ADMIN);
-        var request = createHotelRequest(hotelClient, token).body(Map.of("name", NAME, "address", " "));
+        var body = JsonPath.parse(Map.of("name", NAME, "address", " ")).jsonString();
+        var request = createHotelRequest(hotelClient, token).body(body);
 
         // Act
         var error = catchThrowable(() -> request.retrieve().toBodilessEntity());
 
         // Assert
         assertThat(error).isInstanceOfSatisfying(HttpClientErrorException.BadRequest.class, badRequest -> {
-            var body = JsonPath.parse(badRequest.getResponseBodyAsString());
-            assertThat(body.<Integer>read("$.error_code")).isEqualTo(VALIDATION_ERROR_CODE);
-            assertThat(body.<List<String>>read("$.field_errors[*].field")).containsExactly("address");
+            var errorBody = JsonPath.parse(badRequest.getResponseBodyAsString());
+            assertThat(errorBody.<Integer>read("$.error_code")).isEqualTo(VALIDATION_ERROR_CODE);
+            assertThat(errorBody.<List<String>>read("$.field_errors[*].field")).containsExactly("address");
         });
     }
 
