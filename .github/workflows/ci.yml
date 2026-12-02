@@ -63,13 +63,14 @@ jobs:
 
           booking_ref=$(select_ref hbs-booking-service)
           gateway_ref=$(select_ref hbs-api-gateway)
-          printf 'booking=%s\ngateway=%s\n' "$booking_ref" "$gateway_ref" >> "$GITHUB_OUTPUT"
+          hotel_ref=$(select_ref hbs-hotel-service)
+          printf 'booking=%s\ngateway=%s\nhotel=%s\n' "$booking_ref" "$gateway_ref" "$hotel_ref" >> "$GITHUB_OUTPUT"
 
       - name: Checkout Hotel Service
         uses: actions/checkout@v7
         with:
           repository: Dikov-Hotel-Booking-System/hbs-hotel-service
-          ref: master
+          ref: ${{ steps.service-revisions.outputs.hotel }}
           path: services/hotel
           persist-credentials: false
 
