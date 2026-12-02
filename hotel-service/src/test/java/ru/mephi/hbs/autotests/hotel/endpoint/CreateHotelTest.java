@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.NONE;
 import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.CREATED;
 import static org.springframework.http.HttpStatus.OK;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.http.MediaType.TEXT_PLAIN;
@@ -72,7 +73,7 @@ class CreateHotelTest {
         var response = createHotelRequest(gatewayClient, adminToken).body(body).retrieve().toEntity(String.class);
 
         // Assert
-        assertThat(response.getStatusCode()).isEqualTo(OK);
+        assertThat(response.getStatusCode()).isEqualTo(CREATED);
         var createdHotel = JsonPath.<Map<String, Object>>read(response.getBody(), "$");
         assertThat(((Number) createdHotel.get("id")).longValue()).isPositive();
         assertThat(createdHotel).containsEntry("name", NAME).containsEntry("address", address);
@@ -96,7 +97,7 @@ class CreateHotelTest {
             var responses = List.of(first.get(), second.get());
 
             // Assert
-            assertThat(responses).extracting(ResponseEntity::getStatusCode).containsExactlyInAnyOrder(OK, CONFLICT);
+            assertThat(responses).extracting(ResponseEntity::getStatusCode).containsExactlyInAnyOrder(CREATED, CONFLICT);
             var conflict = responses.stream()
                     .filter(response -> CONFLICT.equals(response.getStatusCode()))
                     .findFirst()
