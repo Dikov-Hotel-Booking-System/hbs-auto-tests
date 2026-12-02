@@ -3,6 +3,7 @@ package ru.mephi.hbs.autotests.booking.endpoint;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -36,6 +37,7 @@ class GetBookingsTest {
     private static final int DEFAULT_PAGE = 0;
     private static final int DEFAULT_SIZE = 20;
     private static final int OWNER_BOOKINGS = 3;
+    private static final int VALIDATION_ERROR_CODE = 9001;
 
     private final RestClient bookingClient;
     private final HotelTestJwt testJwt;
@@ -105,8 +107,13 @@ class GetBookingsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"?page=-1", "?size=0", "?size=101", "?page=page"})
-    void rejectsInvalidPagination(String query) {
+    @CsvSource({
+            "?page=-1, page",
+            "?size=0, size",
+            "?size=101, size",
+            "?page=page, page"
+    })
+    void returnsFieldErrorForInvalidPagination(String query, String field) {
         // Arrange
         var token = testJwt.forUser(OWNER_ID, USER);
 
@@ -115,6 +122,12 @@ class GetBookingsTest {
 
         // Assert
         assertThat(response.getStatusCode()).isEqualTo(BAD_REQUEST);
+        var body = JsonPath.parse(response.getBody());
+        assertThat(body.<Integer>read("$.error_code")).isEqualTo(VALIDATION_ERROR_CODE);
+        assertThat(body.<String>read("$.message")).isEqualTo("ошибка валидации запроса");
+        assertThat(body.<List<?>>read("$.field_errors")).hasSize(1);
+        assertThat(body.<String>read("$.field_errors[0].field")).isEqualTo(field);
+        assertThat(body.<String>read("$.field_errors[0].message")).isNotBlank();
     }
 
     @Test
