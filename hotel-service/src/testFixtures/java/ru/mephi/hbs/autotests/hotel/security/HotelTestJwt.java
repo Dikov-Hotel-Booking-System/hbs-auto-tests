@@ -1,6 +1,7 @@
 package ru.mephi.hbs.autotests.hotel.security;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
@@ -17,16 +18,22 @@ public final class HotelTestJwt {
     }
 
     public @NonNull String forRole(String role) {
+        return forUser("10001", role);
+    }
+
+    public @NonNull String forUser(@Nullable String subject, String role) {
         var now = Instant.now();
-        var claims = JwtClaimsSet.builder()
+        var claimsBuilder = JwtClaimsSet.builder()
                 .issuer("hbs-booking-service")
-                .subject("10001")
                 .audience(List.of("hbs-api"))
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(300))
-                .claim("role", role)
-                .build();
+                .claim("role", role);
 
-        return encoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();
+        if (subject != null) {
+            claimsBuilder.subject(subject);
+        }
+
+        return encoder.encode(JwtEncoderParameters.from(claimsBuilder.build())).getTokenValue();
     }
 }
