@@ -132,7 +132,11 @@ class DeleteUserTest {
     }
 
     private long createUser(String token) {
-        var body = Map.of("username", "username_" + UUID.randomUUID(), "password", "password", "role", USER);
+        var body = JsonPath.parse(Map.of(
+                "username", "username_" + UUID.randomUUID(),
+                "password", "password",
+                "role", USER
+        )).jsonString();
         var request = bookingClient.post().uri(USER_PATH).contentType(APPLICATION_JSON).body(body);
         var response = send(request, token);
         assertThat(response.getStatusCode()).isEqualTo(CREATED);
