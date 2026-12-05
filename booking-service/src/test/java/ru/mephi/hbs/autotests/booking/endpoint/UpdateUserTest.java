@@ -46,7 +46,7 @@ class UpdateUserTest {
     private static final long MISSING_USER_ID = Long.MAX_VALUE;
     private static final int DUPLICATE_USERNAME = 1005;
     private static final int USER_NOT_FOUND = 1006;
-    private static final int VALIDATION_ERROR = 9001;
+    private static final int UPDATE_FIELDS_REQUIRED = 1008;
 
     private final RestClient bookingClient;
     private final HotelTestJwt testJwt;
@@ -193,7 +193,7 @@ class UpdateUserTest {
     }
 
     @Test
-    void rejectsEmptyUpdate() {
+    void rejectsEmptyUpdateWithBusinessError() {
         // Arrange
         var token = testJwt.forRole(ADMIN);
         var body = Map.of("id", MISSING_USER_ID);
@@ -203,7 +203,8 @@ class UpdateUserTest {
 
         // Assert
         assertThat(response.getStatusCode()).isEqualTo(BAD_REQUEST);
-        assertThat(JsonPath.parse(response.getBody()).<Integer>read("$.error_code")).isEqualTo(VALIDATION_ERROR);
+        assertThat(JsonPath.parse(response.getBody()).<Integer>read("$.error_code"))
+                .isEqualTo(UPDATE_FIELDS_REQUIRED);
     }
 
     @ParameterizedTest
