@@ -17,8 +17,10 @@ import ru.mephi.hbs.autotests.booking.config.BookingTestConfiguration;
 import ru.mephi.hbs.autotests.hotel.security.HotelTestJwt;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -110,10 +112,77 @@ class UpdateUserTest {
     }
 
     @Test
-    void rejectsMissingUser() {
+    void concurrentUpdatesCanAssignUsernameToOnlyOneUser() {
         // Arrange
         var token = testJwt.forRole(ADMIN);
-        var body = Map.of("id", MISSING_USER_ID, "role", USER);
+        var firstUserId = createUser(token, newUsername());
+        var secondUserId = createUser(token, newUsername());
+        var username = newUsername();
+        var start = new CompletableFuture<Void>();
+        var first = start.thenApplyAsync(ignored ->
+                send(PATCH, token, Map.of("id", firstUserId, "username", username)));
+        var second = start.thenApplyAsync(ignored ->
+                send(PATCH, token, Map.of("id", secondUserId, "username", username)));
+
+        // Act
+        start.complete(null);
+        var responses = List.of(first.join(), second.join());
+
+        // Assert
+        assertThat(responses).extracting(ResponseEntity::getStatusCode).containsExactlyInAnyOrder(OK, CONFLICT);
+        var conflict = responses.stream().filter(response -> response.getStatusCode().equals(CONFLICT))
+                .findFirst()
+                .orElseThrow();
+        assertThat(JsonPath.parse(conflict.getBody()).<Integer>read("$.error_code")).isEqualTo(DUPLICATE_USERNAME);
+    }
+
+    @Test
+    void creationAndUpdateCompeteForTheSameUsername() {
+        // Arrange
+        var token = testJwt.forRole(ADMIN);
+        var userId = createUser(token, newUsername());
+        var username = newUsername();
+        var start = new CompletableFuture<Void>();
+        var created = start.thenApplyAsync(ignored ->
+                send(POST, token, Map.of("username", username, "password", PASSWORD, "role", USER)));
+        var updated = start.thenApplyAsync(ignored ->
+                send(PATCH, token, Map.of("id", userId, "username", username)));
+
+        // Act
+        start.complete(null);
+        var responses = List.of(created.join(), updated.join());
+
+        // Assert
+        assertThat(responses).extracting(ResponseEntity::getStatusCode).contains(CONFLICT).containsAnyOf(CREATED, OK);
+        var conflict = responses.stream().filter(response -> response.getStatusCode().equals(CONFLICT))
+                .findFirst()
+                .orElseThrow();
+        assertThat(JsonPath.parse(conflict.getBody()).<Integer>read("$.error_code")).isEqualTo(DUPLICATE_USERNAME);
+    }
+
+    @Test
+    void acceptsUsersCurrentUsername() {
+        // Arrange
+        var token = testJwt.forRole(ADMIN);
+        var username = newUsername();
+        var userId = createUser(token, username);
+
+        // Act
+        var response = send(PATCH, token, Map.of("id", userId, "username", username, "role", ADMIN));
+
+        // Assert
+        assertThat(response.getStatusCode()).isEqualTo(OK);
+        var user = JsonPath.<Map<String, Object>>read(response.getBody(), "$");
+        assertThat(user).containsEntry("username", username).containsEntry("role", ADMIN);
+    }
+
+    @Test
+    void rejectsMissingUserEvenWhenUsernameIsTaken() {
+        // Arrange
+        var token = testJwt.forRole(ADMIN);
+        var username = newUsername();
+        createUser(token, username);
+        var body = Map.of("id", MISSING_USER_ID, "username", username);
 
         // Act
         var response = send(PATCH, token, body);
