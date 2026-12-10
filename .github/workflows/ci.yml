@@ -117,6 +117,7 @@ jobs:
           SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_PUBLIC_KEY_LOCATION: file:${{ github.workspace }}/config/hotel/jwt-public.pem
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
+          export HBS_INTERSERVICE_PASSWORD="$(openssl rand -hex 32)"
           bash ./gradlew --no-daemon --console=plain :hotel-service:prepareHotelTestKeys
           for service in eureka hotel gateway booking; do
             bash "services/$service/gradlew" -p "services/$service" --no-daemon --console=plain bootJar
