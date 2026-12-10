@@ -161,6 +161,8 @@ jobs:
 
           docker exec "$POSTGRES_CONTAINER" psql -U postgres -d hbs_hotel -v ON_ERROR_STOP=1 -c \
             "insert into hotels (name, address) values ('name 1', 'address 1'), ('name 2', 'address 2');"
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d hbs_hotel -v ON_ERROR_STOP=1 \
+            < hotel-service/fixtures/room_reservations.sql
           docker exec "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c \
             'create database hbs_booking;'
           start_service booking --server.port=18084 \
