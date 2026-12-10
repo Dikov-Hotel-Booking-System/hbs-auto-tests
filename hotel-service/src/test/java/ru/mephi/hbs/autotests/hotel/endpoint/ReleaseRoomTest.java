@@ -146,7 +146,7 @@ class ReleaseRoomTest {
     private RestClient.RequestHeadersSpec<?> release(
             RestClient client,
             int roomId,
-            Map<String, Object> body,
+            String body,
             String servicePassword
     ) {
         return client.post()
@@ -156,8 +156,9 @@ class ReleaseRoomTest {
                 .body(body);
     }
 
-    private Map<String, Object> releaseBody(long bookingId, String endDate) {
-        return Map.of("booking_id", bookingId, "start_date", START_DATE, "end_date", endDate);
+    private String releaseBody(long bookingId, String endDate) {
+        return JsonPath.parse(Map.of("booking_id", bookingId, "start_date", START_DATE, "end_date", endDate))
+                .jsonString();
     }
 
     private List<Integer> availableRoomIds() {
