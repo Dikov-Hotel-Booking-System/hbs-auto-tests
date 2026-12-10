@@ -14,7 +14,8 @@ cross join (values
     (201, '201', false, 1),
     (202, '202', true, 2),
     (203, '203', true, 1),
-    (204, '204', true, 0)
+    (204, '204', true, 0),
+    (205, '205', true, 0)
 ) as room(id, number, available, times_booked);
 
 insert into room_reservations (booking_id, room_id, start_date, end_date, released)
