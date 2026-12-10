@@ -10,8 +10,14 @@ select room.id,           -- not null
        room.available,    -- not null
        room.times_booked  -- not null
 from hotel
-cross join (values (201, '201', false, 1), (202, '202', true, 2)) as room(id, number, available, times_booked);
+cross join (values
+    (201, '201', false, 1),
+    (202, '202', true, 2),
+    (203, '203', true, 1),
+    (204, '204', true, 0)
+) as room(id, number, available, times_booked);
 
 insert into room_reservations (booking_id, room_id, start_date, end_date, released)
 values (100, 201, '2026-12-03', '2026-12-04', true),
-       (101, 202, '2026-12-05', '2026-12-06', false);
+       (101, 202, '2026-12-05', '2026-12-06', false),
+       (104, 203, '2026-12-05', '2026-12-06', true);

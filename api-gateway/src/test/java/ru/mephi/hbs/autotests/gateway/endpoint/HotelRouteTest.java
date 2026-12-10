@@ -28,6 +28,7 @@ class HotelRouteTest {
 
     private static final String HOTELS_REQUEST = "/api/hotels?page=0&size=1";
     private static final String STATISTICS_REQUEST = "/api/rooms/statistics?page=0&size=1";
+    private static final String AVAILABLE_ROOMS_REQUEST = "/api/rooms?start_date=2026-12-05&end_date=2026-12-06&size=1";
 
     private final RestClient hotelClient;
     private final RestClient gatewayClient;
@@ -45,7 +46,11 @@ class HotelRouteTest {
     }
 
     @ParameterizedTest
-    @CsvSource({HOTELS_REQUEST + ", USER", STATISTICS_REQUEST + ", ADMIN"})
+    @CsvSource({
+            HOTELS_REQUEST + ", USER",
+            STATISTICS_REQUEST + ", ADMIN",
+            AVAILABLE_ROOMS_REQUEST + ", USER",
+    })
     void routesAuthenticatedHotelRequestThroughGateway(String path, String role) {
         // Arrange
         var token = hotelJwt.forRole(role);
