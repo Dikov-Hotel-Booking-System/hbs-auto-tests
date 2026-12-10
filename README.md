@@ -54,9 +54,10 @@
    .\gradlew.bat bootRun --args="--server.address=127.0.0.1 --server.port=18084 --eureka.client.enabled=true --eureka.client.service-url.defaultZone=http://127.0.0.1:18761/eureka/ --eureka.instance.hostname=127.0.0.1"
    ```
 
-6. После миграций загрузить тестовые данные Booking. Из корня `hbs-auto-tests` в PowerShell подставить имя тестового контейнера и параметры тестовой базы.
+6. После миграций загрузить тестовые данные из корня `hbs-auto-tests` в PowerShell. Подставить имя тестового контейнера и параметры тестовых баз.
 
    ```powershell
+   Get-Content -Raw .\hotel-service\fixtures\room_reservations.sql | docker exec -i <имя_контейнера_PostgreSQL> psql -U <имя_пользователя> -d <имя_тестовой_БД_Hotel> -v ON_ERROR_STOP=1
    Get-Content -Raw .\booking-service\fixtures\booking_history.sql | docker exec -i <имя_контейнера_PostgreSQL> psql -U <имя_пользователя> -d <имя_тестовой_БД_Booking> -v ON_ERROR_STOP=1
    ```
 
