@@ -2,7 +2,8 @@ package ru.mephi.hbs.autotests.gateway.endpoint;
 
 import com.jayway.jsonpath.JsonPath;
 import org.jspecify.annotations.NonNull;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,6 +24,7 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 class HotelRouteTest {
 
     private static final String HOTELS_REQUEST = "/api/hotels?page=0&size=1";
+    private static final String STATISTICS_REQUEST = "/api/rooms/statistics?page=0&size=1";
 
     private final RestClient hotelClient;
     private final RestClient gatewayClient;
@@ -39,12 +41,13 @@ class HotelRouteTest {
         this.hotelJwt = hotelJwt;
     }
 
-    @Test
-    void routesAuthenticatedHotelRequestThroughGateway() {
+    @ParameterizedTest
+    @CsvSource({HOTELS_REQUEST + ", USER", STATISTICS_REQUEST + ", ADMIN"})
+    void routesAuthenticatedHotelRequestThroughGateway(String path, String role) {
         // Arrange
-        var token = hotelJwt.forRole("USER");
+        var token = hotelJwt.forRole(role);
         var directBody = hotelClient.get()
-                .uri(HOTELS_REQUEST)
+                .uri(path)
                 .headers(headers -> headers.setBearerAuth(token))
                 .retrieve()
                 .body(String.class);
@@ -54,7 +57,7 @@ class HotelRouteTest {
         var response = await().atMost(Duration.ofSeconds(60)).pollInterval(Duration.ofSeconds(1))
                 .ignoreException(HttpServerErrorException.ServiceUnavailable.class)
                 .until(() -> gatewayClient.get()
-                        .uri(HOTELS_REQUEST)
+                        .uri(path)
                         .headers(headers -> headers.setBearerAuth(token))
                         .retrieve()
                         .toEntity(String.class), obj -> true);
