@@ -43,6 +43,7 @@
 4. Из корня `hbs-hotel-service` запустить Hotel с публичным тестовым ключом в отдельном окне PowerShell.
 
    ```powershell
+   $env:HBS_INTERSERVICE_PASSWORD = "<тестовый_межсервисный_пароль>"
    $env:SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_PUBLIC_KEY_LOCATION = "file:../hbs-auto-tests/config/hotel/jwt-public.pem"
    .\gradlew.bat bootRun --args="--server.address=127.0.0.1 --server.port=18083 --eureka.client.enabled=true --eureka.client.service-url.defaultZone=http://127.0.0.1:18761/eureka/ --eureka.instance.hostname=127.0.0.1"
    ```
@@ -50,6 +51,7 @@
 5. Из корня `hbs-booking-service` запустить Booking с тем же публичным тестовым ключом в отдельном окне PowerShell.
 
    ```powershell
+   $env:HBS_INTERSERVICE_PASSWORD = "<тестовый_межсервисный_пароль>"
    $env:SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_PUBLIC_KEY_LOCATION = "file:../hbs-auto-tests/config/hotel/jwt-public.pem"
    .\gradlew.bat bootRun --args="--server.address=127.0.0.1 --server.port=18084 --eureka.client.enabled=true --eureka.client.service-url.defaultZone=http://127.0.0.1:18761/eureka/ --eureka.instance.hostname=127.0.0.1"
    ```
@@ -67,9 +69,10 @@
    .\gradlew.bat bootRun --args="--server.address=127.0.0.1 --server.port=18080 --eureka.client.service-url.defaultZone=http://127.0.0.1:18761/eureka/ --eureka.client.registry-fetch-interval-seconds=1"
    ```
 
-8. Из корня `hbs-auto-tests` запустить автотесты в отдельном окне PowerShell.
+8. Из корня `hbs-auto-tests` запустить автотесты в отдельном окне PowerShell. Для всех трёх окон указать одинаковый случайный тестовый пароль.
 
    ```powershell
+   $env:HBS_INTERSERVICE_PASSWORD = "<тестовый_межсервисный_пароль>"
    .\gradlew.bat test
    ```
 
