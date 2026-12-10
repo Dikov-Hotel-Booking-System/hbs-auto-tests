@@ -4,10 +4,12 @@ import com.jayway.jsonpath.JsonPath;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 import ru.mephi.hbs.autotests.hotel.config.HotelTestConfiguration;
@@ -17,6 +19,7 @@ import java.time.Duration;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.NONE;
 
@@ -65,6 +68,24 @@ class HotelRouteTest {
         // Assert
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(JsonPath.<Map<String, Object>>read(response.getBody(), "$")).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/rooms/1/confirm-availability", "/api/rooms/1/release"})
+    void rejectsInternalRoomRequestsAtGateway(String path) {
+        // Arrange
+        var token = hotelJwt.forRole("ADMIN");
+        var request = gatewayClient.post()
+                .uri(path)
+                .headers(headers -> headers.setBearerAuth(token));
+
+        // Act
+        var error = catchThrowable(() -> request.retrieve().toBodilessEntity());
+
+        // Assert
+        assertThat(error).isInstanceOfSatisfying(HttpClientErrorException.NotFound.class, response ->
+                assertThat(response.getResponseBodyAsString()).isEmpty()
+        );
     }
 
 }
